@@ -1,0 +1,81 @@
+import asyncio
+import os
+from pyrogram import Client, filters
+from pytgcalls import PyTgCalls
+from pytgcalls.types import AudioPiped, GroupCallConfig
+
+# ==================== CONFIGURATION (Apni Details Yahan Bharein) ====================
+API_ID = 33970070              # ⚠️ Yahan apna 7-digit ka API ID daalein (my.telegram.org se milega)
+API_HASH = "2d83940aad1a31036342171d6ee1459c"     # ⚠️ Yahan apna API Hash daalein
+BOT_TOKEN = "8892485668:AAFZoX8tDbwEwL7_UOveAd_t7XdrFzJdkf0"   # ⚠️ Yahan BotFather se mila hua Bot Token daalein
+
+# Assistant Account ka Pyrogram String Session (Iske bina voice chat join nahi ho sakti)
+STRING_SESSION = "BQIGV5YAuThaZpLxrLqzB78xTEKZVv95WIPdffAxYyZJKlW4ov8-YkenGNKTLyFjuLuOQjQg75uYu1A4TL3S2Jw3QpsA-bPepAE30tk5JWiPn-KsU_LVGv3_nFjUwbKqz3hdXePsRzUyJGlz_Q3iTRqHwneAlTpRPmy5s1_z32x-BSBCsWHqhoPdTUh55auzlpFpyy1z8S1S8-v4bgrg1lTIpW4pB3ptPIwoOnA00wzPI6wi9KKfAVP_yq1-91_Cb_bmHlkCNgMOLjTUpk-jtCaWk1biwV-tbjXxbNryu-2ERW0XD3GW4fU9HPz3PsbAtk1BMPCwL4KBQP8xWVYO52u_BRFF7AAAAAHu87pbAQ" 
+# ===================================================================================
+
+# --- CLIENTS SETUP ---
+# 1. Bot Client (Jo group me user ke commands sunega)
+bot = Client("bot_client", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN)
+
+# 2. Assistant Client (Aapka account jo voice chat me join ho kar song play karega)
+assistant = Client("assistant_client", api_id=API_ID, api_hash=API_HASH, session_string=STRING_SESSION)
+
+# PyTgCalls Setup (Assistant account ko control karne ke liye)
+pytgcalls = PyTgCalls(assistant)
+
+print("🔄 Bot aur Assistant start ho rahe hain...")
+
+
+# --- COMMANDS SECTION ---
+
+# 1. Start Command (Private Message me kaam karega)
+@bot.on_message(filters.command("start") & filters.private)
+async def start_cmd(client, message):
+    await message.reply_text(
+        "👋 **Hello! Main ek Voice Chat Streaming Bot hoon.**\n\n"
+        "Muzhe apne group me admin banayein aur gaana bajane ke liye group me `/play` likhein."
+    )
+
+# 2. Play Command (Group Voice Chat me stream shuru karne ke liye)
+@bot.on_message(filters.command("play") & filters.group)
+async def play_cmd(client, message):
+    chat_id = message.chat.id
+    
+    # Testing ke liye hum Render ke server se ek free copyright-free music direct stream karenge
+    # Is se aapko alag se mp3 file upload karne ki jhanjhat nahi hogi
+    audio_url = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" 
+
+    await message.reply_text("⏳ **Voice chat join kar raha hoon...**")
+
+    try:
+        # Assistant ko voice chat me join karwana aur online link se direct stream karna
+        await pytgcalls.join_group_call(
+            chat_id,
+            AudioPiped(audio_url),
+            config=GroupCallConfig(vclog=True)
+        )
+        await message.reply_text("🎶 **Streaming Safalta-पूर्वक Shuru Ho Gayi Hai!**\n🎵 Playing: `Test Music Stream`")
+    except Exception as e:
+        await message.reply_text(f"❌ Error aaya: `{str(e)}` \n\n*(Check karein ki Assistant account group me add hai ya nahi aur voice chat start hai ya nahi)*")
+
+# 3. Stop Command (Streaming band karne ke liye)
+@bot.on_message(filters.command("stop") & filters.group)
+async def stop_cmd(client, message):
+    chat_id = message.chat.id
+    try:
+        await pytgcalls.leave_group_call(chat_id)
+        await message.reply_text("🛑 **Streaming Band kar di gayi hai.** Assistant ne VC chhod diya.")
+    except Exception as e:
+        await message.reply_text(f"❌ Error aaya: `{str(e)}`")
+
+
+# --- MAIN RUNNER ---
+async def start_bot():
+    await bot.start()
+    await assistant.start()
+    await pytgcalls.start()
+    print("✅ Bot aur Assistant successfully RUN ho chuke hain!")
+    await asyncio.Event().wait() # Bot ko servers par hamesha active rakhne ke liye
+
+if __name__ == "__main__":
+    asyncio.run(start_bot())
